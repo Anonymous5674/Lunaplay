@@ -47,3 +47,4 @@
 {"ts":"2026-12-30T16:15:25.658Z","actor":"anonymous","action":"auth_login","target":"90.213.102.69","outcome":"ok","detail":""}
 {"ts":"2026-12-30T16:15:27.251Z","actor":"anonymous","action":"auth_login","target":"90.213.102.69","outcome":"ok","detail":""}
 {"ts":"2026-12-30T16:15:29.101Z","actor":"user","action":"file_list","target":"/","outcome":"ok","detail":"1 files"}
+{"ts":"2026-12-30T16:21:36.476Z","actor":"system","action":"server_start","target":"/","outcome":"ok","detail":"store=github ai=on"}
