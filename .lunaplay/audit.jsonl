@@ -60,3 +60,4 @@
 {"ts":"2026-12-30T16:22:33.828Z","actor":"user","action":"file_list","target":"/","outcome":"ok","detail":"2 files"}
 {"ts":"2026-12-30T16:22:35.067Z","actor":"user","action":"code_run","target":"(inline)","outcome":"ok","detail":"duration=212ms"}
 {"ts":"2026-12-30T16:23:33.795Z","actor":"assistant","action":"proposal_create","target":"game.html","outcome":"pending","detail":"file_write risk=medium Adding a simple mobile-friendly HTML5 Snake game."}
+{"ts":"2026-12-30T16:23:44.576Z","actor":"user","action":"proposal_approve","target":"game.html","outcome":"applied","detail":"{\"written\":\"game.html\"}"}
