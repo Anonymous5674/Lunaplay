@@ -55,3 +55,4 @@
 {"ts":"2026-12-30T16:22:22.316Z","actor":"user","action":"proposal_approve","target":"notes/ai.js","outcome":"applied","detail":"{\"written\":\"notes/ai.js\"}"}
 {"ts":"2026-12-30T16:22:25.277Z","actor":"user","action":"file_list","target":"/","outcome":"ok","detail":"2 files"}
 {"ts":"2026-12-30T16:22:28.811Z","actor":"user","action":"file_list","target":"/","outcome":"ok","detail":"2 files"}
+{"ts":"2026-12-30T16:22:30.601Z","actor":"user","action":"file_read","target":"notes/ai.js","outcome":"ok","detail":"sha=fb12a3de14f0"}
