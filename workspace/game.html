@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Snake Game</title>
+  <style>
+    body { background: #111; color: #fff; text-align: center; font-family: sans-serif; }
+    canvas { background: #222; border: 2px solid #555; touch-action: none; }
+    .btn { font-size: 20px; padding: 10px 20px; margin: 5px; }
+  </style>
+</head>
+<body>
+  <h2>Snake</h2>
+  <canvas id="cvs" width="300" height="300"></canvas>
+  <div>
+    <button class="btn" onclick="dir(0,-1)">⬆️</button><br>
+    <button class="btn" onclick="dir(-1,0)">⬅️</button>
+    <button class="btn" onclick="dir(1,0)">➡️</button><br>
+    <button class="btn" onclick="dir(0,1)">⬇️</button>
+  </div>
+  <script>
+    const c = document.getElementById('cvs'), ctx = c.getContext('2d');
+    let s = [{x:10,y:10}], f = {x:5,y:5}, dx = 1, dy = 0;
+    function dir(x,y) { if(dx !== -x || dy !== -y) { dx = x; dy = y; } }
+    setInterval(() => {
+      let head = {x: s[0].x + dx, y: s[0].y + dy};
+      if(head.x<0||head.x>=15||head.y<0||head.y>=15||s.some(p=>p.x===head.x&&p.y===head.y)) { s=[{x:10,y:10}]; dx=1; dy=0; }
+      s.unshift(head);
+      if(head.x === f.x && head.y === f.y) { f = {x:Math.floor(Math.random()*15), y:Math.floor(Math.random()*15)}; } else { s.pop(); }
+      ctx.fillStyle = '#222'; ctx.fillRect(0,0,300,300);
+      ctx.fillStyle = '#f00'; ctx.fillRect(f.x*20, f.y*20, 18, 18);
+      ctx.fillStyle = '#0f0'; s.forEach(p => ctx.fillRect(p.x*20, p.y*20, 18, 18));
+    }, 120);
+  </script>
+</body>
+</html>
