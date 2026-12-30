@@ -67,3 +67,4 @@
 {"ts":"2026-12-30T16:24:01.153Z","actor":"user","action":"file_read","target":"game.html","outcome":"ok","detail":"sha=1c61f526d0c9"}
 {"ts":"2026-12-30T16:24:02.855Z","actor":"user","action":"file_list","target":"/","outcome":"ok","detail":"3 files"}
 {"ts":"2026-12-30T16:24:06.668Z","actor":"user","action":"code_run","target":"(inline)","outcome":"error","detail":"unexpected token in expression: '<'"}
+{"ts":"2026-12-30T16:30:25.416Z","actor":"system","action":"server_start","target":"/","outcome":"ok","detail":"store=github ai=on"}
