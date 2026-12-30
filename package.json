@@ -1,0 +1,19 @@
+{
+  "name": "lunaplay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser-based coding assistant with sandboxed execution, approval gates, and an audit log, designed for free-tier hosting and iPhone-only operation.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js",
+    "test:sandbox": "node --test test/sandbox.test.js"
+  },
+  "dependencies": {
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
+    "quickjs-emscripten": "0.32.0"
+  }
+}

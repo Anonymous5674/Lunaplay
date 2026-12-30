@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>Lunaplay — coding assistant</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="title">🌙 Lunaplay</div>
+  <div id="status" class="status">Loading…</div>
+</header>
+
+<section id="loginCard" class="card hidden">
+  <h2>Sign in</h2>
+  <p>Type the passcode you set in Render (<code>APP_PASSCODE</code>). It stays on your phone only.</p>
+  <input id="passcode" type="password" autocomplete="current-password" placeholder="Passcode" inputmode="text">
+  <button id="loginBtn" class="primary big">Unlock</button>
+  <div id="loginErr" class="err"></div>
+</section>
+
+<nav id="tabs" class="tabs hidden">
+  <button data-tab="files" class="active">📁 Files</button>
+  <button data-tab="run">▶️ Run</button>
+  <button data-tab="chat">💬 Assistant</button>
+  <button data-tab="approvals">✅ Approvals <span id="pendingBadge" class="badge hidden">0</span></button>
+  <button data-tab="activity">📜 Activity</button>
+</nav>
+
+<main id="app" class="hidden">
+  <section data-pane="files">
+    <div class="card">
+      <h2>Project files</h2>
+      <p class="hint">Tap a file to open it. Nothing is deleted or changed by the assistant without your approval in the Approvals tab.</p>
+      <input id="newPath" placeholder="new file, e.g. notes/hello.js" autocapitalize="none">
+      <button id="newFileBtn" class="big">＋ New / Open file</button>
+      <div id="fileList"></div>
+    </div>
+    <div class="card">
+      <h2 id="editorTitle">No file open</h2>
+      <textarea id="editor" rows="16" placeholder="Open a file above, or type a name and tap New / Open file." autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+      <div class="row">
+        <button id="saveBtn" class="primary big">💾 Save</button>
+        <button id="runCurrentBtn" class="big">▶️ Run this file</button>
+      </div>
+      <button id="deleteBtn" class="danger big">🗑 Ask to delete this file (needs approval)</button>
+      <div id="editorMsg" class="msg"></div>
+    </div>
+  </section>
+
+  <section data-pane="run" class="hidden">
+    <div class="card">
+      <h2>Run code</h2>
+      <p class="hint">JavaScript runs in a sealed sandbox: no internet, no files, no passwords. It stops itself after 2 seconds.</p>
+      <textarea id="codeBox" rows="12" placeholder="// try this&#10;console.log('hello from Lunaplay');&#10;console.log([1,2,3].map(x =&gt; x*x));" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+      <button id="runBtn" class="primary big">▶️ Run</button>
+      <h3>Output</h3>
+      <pre id="runOut" class="out">Nothing yet.</pre>
+    </div>
+  </section>
+
+  <section data-pane="chat" class="hidden">
+    <div class="card">
+      <h2>Assistant</h2>
+      <p class="hint" id="aiHint">AI replies become proposals. You approve them before anything changes.</p>
+      <div id="chatLog" class="chatlog"></div>
+      <textarea id="chatInput" rows="4" placeholder="e.g. Make a file notes/hello.js that prints hello, then test it"></textarea>
+      <button id="chatSend" class="primary big">Send</button>
+      <div id="chatMsg" class="msg"></div>
+    </div>
+  </section>
+
+  <section data-pane="approvals" class="hidden">
+    <div class="card">
+      <h2>Waiting for your approval</h2>
+      <p class="hint">Deletes, assistant-suggested edits, and self-improvement ideas wait here. Nothing applies until you tap Approve. They expire after 30 minutes.</p>
+      <div id="approvalList">No pending approvals.</div>
+      <button id="refreshApprovals" class="big">↻ Refresh</button>
+    </div>
+  </section>
+
+  <section data-pane="activity" class="hidden">
+    <div class="card">
+      <h2>Activity log</h2>
+      <p class="hint">Every read, save, run, chat, approval and denial is logged here.</p>
+      <div id="auditList"></div>
+      <button id="refreshAudit" class="big">↻ Refresh log</button>
+      <button id="logoutBtn" class="big">Lock / sign out</button>
+    </div>
+  </section>
+</main>
+
+<footer><small>Lunaplay • Files are stored in <span id="footStore">…</span>. Never type passwords or API keys into files or chat.</small></footer>
+<script src="/app.js"></script>
+</body>
+</html>
