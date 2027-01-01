@@ -1,0 +1,79 @@
+{
+  "id": "9f3aedc750dd4ab16740e7aea8bd3450",
+  "name": "Nova-1.4.4-Desktop-Full.zip",
+  "type": "application/zip",
+  "size": 42352480,
+  "sha256": "801c336ec9857a5a344c5accf921753a2bc7ded5ad054509db473d0b872a3452",
+  "chunkSize": 4194304,
+  "chunks": [
+    {
+      "index": 0,
+      "ref": "492d79973fed4a91e63e68e50ea50f5843dca317",
+      "sha256": "f2436be2c0cfb2ce321ece85985ed314b98ed49737941cd5d7d77deb8aaa37e5",
+      "size": 4194304
+    },
+    {
+      "index": 1,
+      "ref": "df4e7f803bd8db830d744515440edf25e8550356",
+      "sha256": "6d6adcb9c75f5046c4bdc643cb7b964d62aadaea5bba9a4230f9d9537549909d",
+      "size": 4194304
+    },
+    {
+      "index": 2,
+      "ref": "994a62e5ec53b567b6a4e78d941f82bf6cafd51e",
+      "sha256": "512d302afbfa256da179c7a85a781992738742ce5344f7ca963ce0075d03e1bf",
+      "size": 4194304
+    },
+    {
+      "index": 3,
+      "ref": "afc7fad610ce35ed5ff4ff754e1031cc3793fdd1",
+      "sha256": "be94386955298e432d609a63c8b80842b54faa7a18cf6258aaa274ff557c84c7",
+      "size": 4194304
+    },
+    {
+      "index": 4,
+      "ref": "3bad58900918e02b43aedc06ac3b51541f866600",
+      "sha256": "6e045ce1d236bda3a7393ac8e6d5ee51a71f78e9f85f40d4007b39fe622313dd",
+      "size": 4194304
+    },
+    {
+      "index": 5,
+      "ref": "cea29185ad51521c4ab2febcb9052f8830ef62b4",
+      "sha256": "76eb805cb4a1a274d4b3a5957f8483fbecc710a674605c6c75619c8892c113ab",
+      "size": 4194304
+    },
+    {
+      "index": 6,
+      "ref": "e3857cd24518b7cd761894b3bb93552106addfde",
+      "sha256": "5050726a197dcdda87fcd58aeaabcf8fbb8ba36500c276b223876fac1a3944bd",
+      "size": 4194304
+    },
+    {
+      "index": 7,
+      "ref": "f7300c1c0458d9334f8a2ec6d81a38f38f315e79",
+      "sha256": "f57ef0fedba6ecb5b25032eea055b37623800d5f1ef6175b96a4e9eaf7730546",
+      "size": 4194304
+    },
+    {
+      "index": 8,
+      "ref": "70d87253d6f7434b823f84f4b1410742d7632e0d",
+      "sha256": "8f193ec2abcd1e794f17a7e53a1733e6f8891db813dddef58cae94142b40a6dc",
+      "size": 4194304
+    },
+    {
+      "index": 9,
+      "ref": "a05ae63c778339de4aef7cbea50041ca62d7969c",
+      "sha256": "07f2081c239a0099a0126bc46f981235e2591a110b4d4d2f7c72808974847ae5",
+      "size": 4194304
+    },
+    {
+      "index": 10,
+      "ref": "f16f63f324c2281efd8211259f0ea181a7f5ba49",
+      "sha256": "a0d1f50193e3a413fd8775d8444a5cda0dee6f98ea0458161d6e1055a09dd8ed",
+      "size": 409440
+    }
+  ],
+  "createdAt": "2027-01-01T16:03:24.259Z",
+  "completedAt": "2027-01-01T16:10:06.635Z",
+  "storage": "github"
+}
