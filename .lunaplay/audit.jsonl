@@ -80,3 +80,4 @@
 {"ts":"2026-12-31T19:12:51.258Z","actor":"user","action":"file_read","target":"game.html","outcome":"ok","detail":"sha=7019e0fd616a"}
 {"ts":"2026-12-31T19:12:52.887Z","actor":"user","action":"file_list","target":"/","outcome":"ok","detail":"3 files"}
 {"ts":"2026-12-31T19:12:55.780Z","actor":"user","action":"code_run","target":"(inline)","outcome":"error","detail":"unexpected token in expression: '<'"}
+{"ts":"2027-01-01T14:57:06.663Z","actor":"system","action":"server_start","target":"/","outcome":"ok","detail":"store=github ai=on"}
