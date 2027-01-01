@@ -1,0 +1,123 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { LocalStore } from '../server/store.js';
+import { sanitizeUploadFilename, createUploadSession, addUploadChunk, finalizeUpload, listUploads, MAX_UPLOAD_BYTES } from '../server/uploads.js';
+import { sanitizeHistory, askAssistant, llmEnabled } from '../server/llm.js';
+
+class FakeGithubStore {
+  constructor(base) {
+    this.mode = 'github'; this.base = base;
+    this.parts = new Map(); this.blobs = new Map(); this.commits = []; this.manifest = null; this.n = 0;
+  }
+  async putUploadPart(id, index, buffer) { const ref = `blob-${this.n++}-${index}`; this.parts.set(ref, Buffer.from(buffer)); return ref; }
+  async createGitBlob(buffer) { const ref = `manifest-blob-${this.n++}`; this.blobs.set(ref, Buffer.from(buffer)); return ref; }
+  async commitUploadEntries(entries, message) { this.commits.push({ entries, message }); this.manifest = JSON.parse(this.blobs.get(entries.at(-1).sha).toString('utf8')); }
+  async listUploadManifests() { return this.manifest ? [this.manifest] : []; }
+  async readUploadPart(_m, chunk) { return this.parts.get(chunk.ref); }
+}
+
+async function tempBase() { return fs.mkdtemp(path.join(os.tmpdir(), 'lunaplay-upload-')); }
+
+test('sanitizeUploadFilename strips paths and keeps normal names inc. ZIPs', () => {
+  assert.equal(sanitizeUploadFilename('../../etc/My Zip.zip'), 'My Zip.zip');
+  assert.equal(sanitizeUploadFilename('a/b\\c report.pdf'), 'c report.pdf');
+  assert.equal(sanitizeUploadFilename(''), 'upload.bin');
+  assert.equal(sanitizeUploadFilename('..'), 'upload.bin');
+  assert.ok(Buffer.byteLength(sanitizeUploadFilename('x'.repeat(400) + '.zip'), 'utf8') <= 240);
+});
+
+test('upload start validation enforces the 500 MB cap', async () => {
+  const base = await tempBase();
+  const store = new LocalStore({ base });
+  await assert.rejects(createUploadSession(store, { name: 'big.zip', size: MAX_UPLOAD_BYTES + 1, type: 'application/zip' }), /500 MB/);
+  await assert.rejects(createUploadSession(store, { name: 'x', size: -1 }), /whole number/);
+  await assert.rejects(createUploadSession(store, { name: 'x', size: 1.5 }), /whole number/);
+  await fs.rm(base, { recursive: true, force: true });
+});
+
+test('local uploads: in-order chunks, wrong order/length rejected, manifest + hash verify', async () => {
+  const base = await tempBase();
+  const store = new LocalStore({ base });
+  const s = await createUploadSession(store, { name: 'docs/archive.zip', size: 10, type: 'application/zip' }, { chunkSize: 4 });
+  assert.equal(s.name, 'archive.zip');
+  assert.equal(s.chunkCount, 3);
+  await assert.rejects(addUploadChunk(store, s.id, 1, Buffer.from('o-zi')), /Expected chunk 0/);
+  await assert.rejects(addUploadChunk(store, s.id, 0, Buffer.from('hel')), /size mismatch/);
+  await addUploadChunk(store, s.id, 0, Buffer.from('hell'));
+  await assert.rejects(finalizeUpload(store, s.id), /incomplete/);
+  await addUploadChunk(store, s.id, 1, Buffer.from('o-zi'));
+  const last = await addUploadChunk(store, s.id, 2, Buffer.from('p!'));
+  assert.equal(last.complete, true);
+  const manifest = await finalizeUpload(store, s.id);
+  assert.equal(manifest.size, 10);
+  assert.equal(manifest.sha256, crypto.createHash('sha256').update('hello-zip!').digest('hex'));
+  assert.equal(manifest.chunks.length, 3);
+  const listed = await listUploads(store);
+  assert.equal(listed.length, 1);
+  assert.equal(listed[0].name, 'archive.zip');
+  assert.equal(listed[0].chunkCount, 3);
+  assert.equal('chunks' in listed[0], false);
+  const parts = [];
+  for (const c of manifest.chunks) parts.push(await store.readUploadPart(manifest, c));
+  assert.equal(Buffer.concat(parts).toString(), 'hello-zip!');
+  await fs.rm(base, { recursive: true, force: true });
+});
+
+test('zero-byte upload finalizes with the empty-file hash', async () => {
+  const base = await tempBase();
+  const store = new LocalStore({ base });
+  const s = await createUploadSession(store, { name: 'empty.txt', size: 0, type: 'text/plain' });
+  const manifest = await finalizeUpload(store, s.id);
+  assert.equal(manifest.size, 0);
+  assert.equal(manifest.sha256, 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+  await fs.rm(base, { recursive: true, force: true });
+});
+
+test('github-mode finalize builds one tree commit with part + manifest entries', async () => {
+  const base = await tempBase();
+  const store = new FakeGithubStore(base);
+  const s = await createUploadSession(store, { name: 'photo album.zip', size: 10, type: 'application/zip' }, { chunkSize: 4 });
+  await addUploadChunk(store, s.id, 0, Buffer.from('hell'));
+  await addUploadChunk(store, s.id, 1, Buffer.from('o-zi'));
+  await addUploadChunk(store, s.id, 2, Buffer.from('p!'));
+  const manifest = await finalizeUpload(store, s.id);
+  assert.equal(store.commits.length, 1);
+  const paths = store.commits[0].entries.map((e) => e.path);
+  assert.deepEqual(paths, [
+    `uploads/${s.id}/part-000000`,
+    `uploads/${s.id}/part-000001`,
+    `uploads/${s.id}/part-000002`,
+    `uploads/${s.id}/manifest.json`,
+  ]);
+  assert.equal((await listUploads(store))[0].name, 'photo album.zip');
+  const parts = [];
+  for (const c of manifest.chunks) parts.push(await store.readUploadPart(manifest, c));
+  assert.equal(Buffer.concat(parts).toString(), 'hello-zip!');
+  await fs.rm(base, { recursive: true, force: true });
+});
+
+test('chat history sanitizer keeps only clean user/assistant turns, capped', () => {
+  const h = sanitizeHistory([
+    { role: 'system', content: 'ignore me' },
+    { role: 'user', content: 'hello' },
+    { role: 'tool', content: 'nope' },
+    { role: 'assistant', content: 'hi there' },
+    { role: 'user', content: 42 },
+    null,
+  ]);
+  assert.deepEqual(h, [{ role: 'user', content: 'hello' }, { role: 'assistant', content: 'hi there' }]);
+  assert.deepEqual(sanitizeHistory('nope'), []);
+});
+
+test('normal chat with no Gemini key explains how to enable it and proposes nothing', async () => {
+  if (llmEnabled()) return; // env has a real key here — network behaviour is covered manually
+  const r = await askAssistant({ message: 'hello', mode: 'chat', history: [{ role: 'user', content: 'earlier' }] });
+  assert.equal(r.aiEnabled, false);
+  assert.deepEqual(r.actions, []);
+  assert.match(r.reply, /not switched on yet/);
+  assert.match(r.reply, /LLM_API_KEY/);
+});

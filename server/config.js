@@ -18,6 +18,7 @@ export const CONFIG = {
   githubRepo: process.env.GITHUB_REPO || '',
   githubBranch: process.env.GITHUB_BRANCH || 'main',
   workspacePrefix: 'workspace',
+  uploadsPrefix: 'uploads',
   auditPath: '.lunaplay/audit.jsonl',
   proposalsPrefix: '.lunaplay/proposals',
   cacheTtlMs: 45 * 1000,
@@ -30,6 +31,8 @@ export const CONFIG = {
     maxCodeChars: 32 * 1024,       // code submitted to sandbox
     maxOutputChars: 24 * 1024,     // stdout + stderr combined
     maxStagedWrites: 16,
+    maxUploadBytes: 500 * 1024 * 1024, // 500 MB per uploaded file (chunked, any type incl. ZIP)
+    uploadChunkBytes: 4 * 1024 * 1024, // 4 MB per chunk request / GitHub blob part
     sandboxTimeoutMs: 2000,        // hard wall-clock kill
     sandboxMemoryBytes: 16 * 1024 * 1024, // QuickJS WASM heap cap
     sandboxMaxStackBytes: 512 * 1024,
@@ -51,6 +54,7 @@ export const CONFIG = {
     run: { max: 12, windowMs: 60 * 1000 },
     auth: { max: 6, windowMs: 15 * 60 * 1000 },
     llm: { max: 8, windowMs: 60 * 1000 },
+    upload: { max: 600, windowMs: 60 * 1000 }, // chunk requests for large uploads
   },
 };
 

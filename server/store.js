@@ -25,6 +25,7 @@ export class LocalStore {
     this.mode = 'local';
     this.base = opts.base || process.env.DATA_DIR || path.join(process.cwd(), 'data');
     this.wsRoot = path.join(this.base, CONFIG.workspacePrefix);
+    this.uploadsRoot = path.join(this.base, CONFIG.uploadsPrefix);
     this.auditFile = path.join(this.base, CONFIG.auditPath);
   }
   async listFiles() {
@@ -58,6 +59,32 @@ export class LocalStore {
   async deleteFile(rel) {
     try { await fs.unlink(safeJoin(this.wsRoot, rel)); return true; } catch { return false; }
   }
+  // --- chunked binary uploads (local demo backend) ---
+  async putUploadPart(id, index, buffer) {
+    const dir = path.join(this.uploadsRoot, id);
+    await ensureDir(dir);
+    const ref = `part-${String(index).padStart(6, '0')}`;
+    await fs.writeFile(path.join(dir, ref), buffer);
+    return ref;
+  }
+  async writeUploadManifest(id, manifest) {
+    const dir = path.join(this.uploadsRoot, id);
+    await ensureDir(dir);
+    await fs.writeFile(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
+  }
+  async listUploadManifests() {
+    let entries;
+    try { entries = await fs.readdir(this.uploadsRoot, { withFileTypes: true }); } catch { return []; }
+    const out = [];
+    for (const e of entries) {
+      if (!e.isDirectory()) continue;
+      try { out.push(JSON.parse(await fs.readFile(path.join(this.uploadsRoot, e.name, 'manifest.json'), 'utf8'))); } catch {}
+    }
+    return out.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  }
+  async readUploadPart(manifest, chunk) {
+    return fs.readFile(path.join(this.uploadsRoot, manifest.id, path.basename(String(chunk.ref || ''))));
+  }
   async appendAudit(line) {
     await ensureDir(path.dirname(this.auditFile));
     await fs.appendFile(this.auditFile, line + '\n', 'utf8');
@@ -78,6 +105,7 @@ export class GithubStore {
     this.repo = opts.repo ?? CONFIG.githubRepo; // "owner/repo"
     this.branch = opts.branch ?? CONFIG.githubBranch;
     this.prefix = CONFIG.workspacePrefix;
+    this.uploadsPrefix = CONFIG.uploadsPrefix;
     this.api = 'https://api.github.com';
     this._listCache = { at: 0, files: [] };
     this._fileCache = new Map();
@@ -130,6 +158,72 @@ export class GithubStore {
     await this._fetch(this._contentUrl(`${this.prefix}/${rel}`), { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: `Lunaplay: delete ${rel}`, sha: existing.sha, branch: this.branch }) });
     this._listCache.at = 0; this._fileCache.delete(rel);
     return true;
+  }
+  // --- chunked binary uploads (GitHub Git Data API) ---
+  // Each chunk is stored as its own Git blob (<=4 MB, well under GitHub's
+  // 100 MB object limit), then one tree+commit references all parts plus a
+  // manifest. This is how a file larger than the Contents API limit
+  // (and up to the 500 MB app limit) can live in a normal repo.
+  _branchRefPath() {
+    return this.branch.split('/').map(encodeURIComponent).join('/');
+  }
+  async createGitBlob(buffer) {
+    const j = await this._fetch(`${this.api}/repos/${this.repo}/git/blobs`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: Buffer.from(buffer).toString('base64'), encoding: 'base64' }),
+    });
+    if (!j || !j.sha) throw new Error('GitHub blob creation failed.');
+    return j.sha;
+  }
+  async getGitBlobBuffer(sha) {
+    const j = await this._fetch(`${this.api}/repos/${this.repo}/git/blobs/${encodeURIComponent(sha)}`);
+    if (!j) return null;
+    if (j.encoding === 'base64') return Buffer.from(String(j.content || '').replace(/\n/g, ''), 'base64');
+    return Buffer.from(String(j.content || ''), 'utf8');
+  }
+  async putUploadPart(_id, _index, buffer) {
+    return this.createGitBlob(buffer);
+  }
+  async commitUploadEntries(entries, message) {
+    let lastError;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const ref = await this._fetch(`${this.api}/repos/${this.repo}/git/ref/heads/${this._branchRefPath()}`);
+        if (!ref || !ref.object || !ref.object.sha) throw new Error(`GitHub branch not found: ${this.branch}`);
+        const headSha = ref.object.sha;
+        const headCommit = await this._fetch(`${this.api}/repos/${this.repo}/git/commits/${headSha}`);
+        const newTree = await this._fetch(`${this.api}/repos/${this.repo}/git/trees`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ base_tree: headCommit.tree.sha, tree: entries }),
+        });
+        const newCommit = await this._fetch(`${this.api}/repos/${this.repo}/git/commits`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message, tree: newTree.sha, parents: [headSha] }),
+        });
+        await this._fetch(`${this.api}/repos/${this.repo}/git/ref/heads/${this._branchRefPath()}`, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sha: newCommit.sha, force: false }),
+        });
+        this._listCache.at = 0; this._fileCache.clear();
+        return newCommit.sha;
+      } catch (e) { lastError = e; }
+    }
+    throw lastError;
+  }
+  async listUploadManifests() {
+    const entries = await this._treeEntries();
+    const manifests = [];
+    for (const t of entries) {
+      if (t.type !== 'blob' || !t.path.startsWith(this.uploadsPrefix + '/') || !t.path.endsWith('/manifest.json')) continue;
+      try {
+        const buf = await this.getGitBlobBuffer(t.sha);
+        if (buf) manifests.push(JSON.parse(buf.toString('utf8')));
+      } catch {}
+    }
+    return manifests.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  }
+  async readUploadPart(_manifest, chunk) {
+    return this.getGitBlobBuffer(chunk.ref);
   }
   async appendAudit(line) {
     // Append = read existing (or empty) + write back. Fine at this scale; every entry is logged.

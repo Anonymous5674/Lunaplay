@@ -48,6 +48,18 @@
       <button id="deleteBtn" class="danger big">🗑 Ask to delete this file (needs approval)</button>
       <div id="editorMsg" class="msg"></div>
     </div>
+    <div class="card">
+      <h2>📤 Upload files</h2>
+      <p class="hint">Any type — ZIPs, PDFs, photos, music, video, documents. Up to <b>500 MB per file</b>. Uploads travel in 4 MB parts and are stored in your GitHub repo. Files are only stored and downloaded — never run or opened by the server. Big uploads/downloads use mobile data and free-tier bandwidth, so go easy.</p>
+      <input id="uploadInput" type="file" multiple>
+      <div id="uploadQueue" class="hint"></div>
+      <div id="uploadProgress" class="progress hidden"><div id="uploadProgressBar"></div></div>
+      <button id="uploadBtn" class="primary big">📤 Upload selected files</button>
+      <div id="uploadMsg" class="msg"></div>
+      <h3>Uploaded files</h3>
+      <div id="uploadList"><p class="hint">Loading uploads…</p></div>
+      <button id="refreshUploads" class="big">↻ Refresh uploads</button>
+    </div>
   </section>
 
   <section data-pane="run" class="hidden">
@@ -63,11 +75,16 @@
 
   <section data-pane="chat" class="hidden">
     <div class="card">
-      <h2>Assistant</h2>
-      <p class="hint" id="aiHint">AI replies become proposals. You approve them before anything changes.</p>
+      <h2 id="chatTitle">💬 Gemini chat</h2>
+      <div class="row">
+        <button id="chatModeBtn" class="primary">💬 Normal chat</button>
+        <button id="assistantModeBtn">🛠 Coding assistant</button>
+      </div>
+      <p class="hint" id="aiHint">Normal conversation with Gemini. This chat cannot see or change your files.</p>
       <div id="chatLog" class="chatlog"></div>
-      <textarea id="chatInput" rows="4" placeholder="e.g. Make a file notes/hello.js that prints hello, then test it"></textarea>
+      <textarea id="chatInput" rows="4" placeholder="Chat with Gemini… ask anything"></textarea>
       <button id="chatSend" class="primary big">Send</button>
+      <button id="clearChatBtn" class="big">🧹 Clear chat</button>
       <div id="chatMsg" class="msg"></div>
     </div>
   </section>

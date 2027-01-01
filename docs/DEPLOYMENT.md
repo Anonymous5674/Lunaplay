@@ -35,6 +35,8 @@ The app code must be in your repo `Anonymous5674/Lunaplay` on the branch you wan
    - **Start Command:** `npm start`
    - **Plan:** **Free**
 5. Tap **Create Web Service**. Wait 2–5 minutes for “Live”.
+6. **Immediately turn Auto-Deploy OFF:** open your service → **Settings → Build & Deploy** → set **Auto-Deploy** to **Off**.
+   ⚠️ This is essential: Lunaplay commits your files/audit log to the same GitHub branch. With Auto-Deploy on, every save triggers a redeploy — an endless loop that burns free build minutes. With it Off, you deploy updates manually (Manual Deploy button) and saves stay saves.
 
 ## Part 3 — Fill in the secret settings (Environment)
 
@@ -76,6 +78,8 @@ Tap **Save Changes** after adding them (Render restarts the app automatically).
    - **Run:** tap **Run this file**. You should see the hello line.
    - **Break it safely:** in Run, type `while(true){}` → Run → it should stop itself with a timeout message. That’s the sandbox working.
    - **Assistant (if AI on):** ask “Make a file `notes/dice.js` that rolls a dice number and prints it.” Nothing changes yet.
+   - **Gemini normal chat (if AI on):** in the 💬 tab pick **Normal chat** and just talk — it remembers the last few turns in that page and cannot see/change files. Switch to **Coding assistant** for file suggestions.
+   - **Upload (any size ≤500 MB):** Files tab → **Upload files** card → pick a ZIP/PDF/photo → Upload → watch progress → Download it back. Files travel in 4 MB parts and are stored in GitHub under `uploads/`; they are never executed.
    - **Approvals:** tap **Approve**. Then open the file in Files. That pause-and-approve step is the whole point.
    - **Activity:** confirm saves/runs/approvals are listed.
 4. Refresh the page and reopen the file — it should still be there (GitHub storage). 
@@ -83,7 +87,8 @@ Tap **Save Changes** after adding them (Render restarts the app automatically).
 ## Part 6 — Everyday use & limits (free tier survival rules)
 
 - **Sleep is normal.** First tap after a break waits ~1 min. Don’t hammer Reload.
-- **Keep files small.** Max 64 KB per file, 120 files / 1 MB total. This is plenty for learning projects.
+- **Text project files stay small.** Max 64 KB per file, 120 files / 1 MB total for the editor workspace. Separate **uploads** allow up to 500 MB per file (any type) in 4 MB parts — but large uploads/downloads eat mobile data and the 5 GB/month free bandwidth, so don't loop a 500 MB download.
+- **Repeated deploys / “audit log” commits:** Turn **Auto-Deploy OFF** (Part 2, step 6). Audit commits after saves are normal once it's off.
 - **Run is JavaScript only**, 2 seconds max, no internet inside Run. That’s a safety feature, not a bug.
 - **Never** type passwords/API keys into files or chat — the app blocks obvious secrets, but keep them out.
 - **Token expiry:** when saves start failing with GitHub errors, generate a new fine-grained token
@@ -104,7 +109,10 @@ Tap **Save Changes** after adding them (Render restarts the app automatically).
 | AI says “not switched on” | `LLM_API_KEY` missing/invalid in Render, or model name unavailable on your free project — check AI Studio’s model list and use a free one shown there. |
 | AI HTTP 429 | Free daily cap hit. Wait (resets midnight Pacific) or do manual editing meanwhile. |
 | Run always times out | 2 s limit reached — shorten loops; split work into smaller steps. |
-| “Path not allowed” on save | Use simple paths like `notes/hello.js`; no leading `/`, no `..`, only `.js/.md/.txt/.json/.css/.html/.csv/.yaml`. |
+| “Path not allowed” on save | Use simple paths like `notes/hello.js`; no leading `/`, no `..`, only `.js/.md/.txt/.json/.css/.html/.csv/.yaml`. (The Upload card is separate and accepts any type.) |
+| Upload fails part-way | Keep the app tab open/foregrounded and don't let the phone sleep mid-upload; restart that file's upload. Sessions expire after 24 h. |
+| Upload says over 500 MB | The per-file limit is 500 MB (524,288,000 bytes). Split or compress archives first. |
+| Render keeps redeploying itself | Auto-Deploy is still On: **Settings → Build & Deploy → Auto-Deploy → Off**, save, then wait a minute. |
 
 ## Updating the app later
 

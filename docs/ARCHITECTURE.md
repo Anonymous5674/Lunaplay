@@ -4,7 +4,9 @@
 
 Lunaplay is a tiny website that runs on a free server. You open it in Safari on your iPhone.
 It lets you **read and edit text project files**, **run JavaScript safely** (in a sealed box that
-can’t touch the internet or your files), and **ask an optional free AI** for help. The AI can only
+can’t touch the internet or your files), **upload files up to 500 MB of any type** (stored in 4 MB
+GitHub parts, never executed), and **chat with an optional free Gemini** — normally, or as a coding
+assistant whose suggestions need your approval. The AI can only
 *suggest* changes. Deletes and self-improvement ideas sit in an **Approvals** list until you tap
 Approve. Everything that happens is written to an **Activity log**. Your files are stored in your
 GitHub repo so they survive the free server falling asleep.
@@ -23,12 +25,14 @@ Render Free web service  (Node, 0.1 CPU / 512 MB, sleeps after ~15 min idle, wak
   ├── server/sandbox.js  spawns a fresh worker per Run, hard-kills it at 2 s
   │     └── sandbox-worker.js  QuickJS-WASM: JS with NO fetch/process/fs/timers
   ├── server/approvals.js  proposals wait here; nothing applies without your tap; expire in 30 min
-  ├── server/llm.js      optional free Gemini chat (OpenAI-compatible), off until you add a key
+  ├── server/llm.js      optional Gemini: normal chat (no file access) + coding-assistant mode
+  ├── server/uploads.js  chunked 500 MB uploads: sessions, hashes, manifest commit
   └── server/audit.js    append-only log of every action
 
 GitHub repo Anonymous5674/Lunaplay
   ├── server/, public/, test/, docs/   the app itself (never editable via the workspace API)
-  ├── workspace/                       YOUR project files (the only writable area)
+  ├── workspace/                       YOUR text project files (editor writable area)
+  ├── uploads/<id>/                    uploaded files: manifest.json + part-000000… blobs
   └── .lunaplay/audit.jsonl            the permanent activity log
 ```
 
@@ -58,6 +62,13 @@ No credit card is needed for Render Free or Google AI Studio free tier.
      120 files / 1 MB total, no dotfiles, no `..`, no `server|public|test|.lunaplay` paths.
    - Content that looks like a credential (API keys, tokens, private keys) is **rejected** and
      redacted from logs/prompts. Never store secrets in files.
+   - **Uploads are a separate, binary-only path** (`uploads/`): ≤500 MB/file in sequential 4 MB
+     chunks, each chunk a Git blob; finalize creates one tree+commit with a manifest (filename,
+     size, per-chunk + whole-file SHA-256). Any extension/MIME is accepted, but content is never
+     extracted or executed, and downloads are forced attachments (`application/octet-stream` +
+     `nosniff`), so HTML/SVG/ZIP payloads cannot run in the app origin. Render must have
+     **Auto-Deploy Off** when the data branch equals the deploy branch, or every audit/upload
+     commit triggers a redeploy loop (Blueprints set `autoDeployTrigger: off`).
 3. **Approval gates.** Direct edits *you* type and tap Save are applied (and logged).
    Everything else — assistant-suggested writes, all deletes, self-improvement proposals —
    must be approved by you first. Approvals expire after 30 minutes and can never fire late.
@@ -78,8 +89,11 @@ No credit card is needed for Render Free or Google AI Studio free tier.
 - Files live in your GitHub repo. Keep the *repo* in mind: if the repo is public, anyone who finds it
   can read `workspace/` and the audit log. The app passcode protects the *website*; it does not hide
   GitHub contents. Don’t put personal/private material in the workspace.
-- If you enable Gemini free tier, prompts (your files + messages, secrets redacted) are sent to Google;
+- If you enable Gemini free tier, prompts are sent to Google (coding-assistant mode includes a
+  truncated workspace copy; normal chat includes only the conversation, credentials redacted);
   unpaid-tier terms allow Google to use prompts to improve its products. Don’t send sensitive material.
+- Uploads live in `uploads/` in the same repo — if the repo is public, anyone who finds it can
+  download them via GitHub. Don't upload private files to a public repo.
 - Tokens (`GITHUB_TOKEN`, `LLM_API_KEY`, `APP_PASSCODE`) live only in Render environment variables —
   never in the repo, files, chat, or logs.
 
@@ -100,7 +114,8 @@ No credit card is needed for Render Free or Google AI Studio free tier.
 | `server/store.js` | LocalStore / GithubStore behind one interface |
 | `server/sandbox.js` + `sandbox-worker.js` | isolated code execution |
 | `server/approvals.js` | proposal → approve/deny/expire workflow |
-| `server/llm.js` | optional Gemini chat; structured JSON actions → proposals |
+| `server/llm.js` | optional Gemini: normal chat (history, no files) + assistant mode (JSON actions → proposals) |
+| `server/uploads.js` | chunked ≤500 MB uploads: validation, ordering, SHA-256, manifest finalize |
 | `server/audit.js` | append-only activity log |
 | `public/` | iPhone Safari UI (no build step) |
 | `test/` | policy, sandbox and store/approval tests (`npm test`) |

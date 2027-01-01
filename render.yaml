@@ -6,6 +6,10 @@ services:
     name: lunaplay
     runtime: node
     plan: free
+    # IMPORTANT: Lunaplay commits workspace/audit/upload data to GitHub.
+    # Auto-deploy on the same branch would redeploy on every save (loop).
+    # Keep this off and deploy manually: Manual Deploy > Deploy latest commit.
+    autoDeployTrigger: off
     buildCommand: npm install --omit=dev
     startCommand: npm start
     envVars:

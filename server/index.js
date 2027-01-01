@@ -13,6 +13,7 @@ import { makeAudit } from './audit.js';
 import { Approvals } from './approvals.js';
 import { runCode } from './sandbox.js';
 import { askAssistant, llmEnabled } from './llm.js';
+import { createUploadSession, addUploadChunk, finalizeUpload, listUploads, getUploadManifest, publicManifest } from './uploads.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -64,6 +65,15 @@ async function readBody(req) {
   const txt = Buffer.concat(chunks).toString('utf8').trim();
   if (!txt) return {};
   try { return JSON.parse(txt); } catch { throw Object.assign(new Error('Invalid JSON body.'), { status: 400 }); }
+}
+async function readRawBody(req, maxBytes) {
+  const chunks = []; let total = 0;
+  for await (const c of req) {
+    total += c.length;
+    if (total > maxBytes) { req.destroy(); throw Object.assign(new Error(`Chunk exceeds the ${maxBytes} byte limit.`), { status: 413 }); }
+    chunks.push(c);
+  }
+  return Buffer.concat(chunks);
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 async function servePublic(res, urlPath) {
@@ -118,7 +128,69 @@ async function handleApi(req, res, url) {
   if (CONST_hasAppPasscode() && !validSession(cookies(req).lunaplay_session)) {
     return sendJson(res, 401, { error: 'Login required. Enter your passcode.', loginRequired: true });
   }
-  if (!rateOk(`api:${ip}`, CONFIG.rate.api)) return sendJson(res, 429, { error: 'Rate limit exceeded. Slow down a moment.' });
+  const isUploadChunk = method === 'POST' && /^\/api\/uploads\/[a-f0-9]+\/chunks\/\d+$/.test(route);
+  if (isUploadChunk) {
+    if (!rateOk(`upload:${ip}`, CONFIG.rate.upload)) return sendJson(res, 429, { error: 'Upload rate limit. Wait a minute.' });
+  } else if (!rateOk(`api:${ip}`, CONFIG.rate.api)) return sendJson(res, 429, { error: 'Rate limit exceeded. Slow down a moment.' });
+
+  // ---- chunked binary uploads (any type, up to 500 MB per file) ----
+  if (route === '/api/uploads' && method === 'POST') {
+    const body = await readBody(req);
+    try {
+      const session = await createUploadSession(store, { name: body.name, size: body.size, type: body.type });
+      await audit.log('user', 'upload_start', session.name, 'ok', `id=${session.id} bytes=${session.size}`);
+      return sendJson(res, 201, { ok: true, ...session });
+    } catch (e) {
+      await audit.log('user', 'upload_start', String(body.name || '').slice(0, 180), 'blocked', e.message);
+      return sendJson(res, e.status || 400, { error: e.message });
+    }
+  }
+  const uploadChunkMatch = route.match(/^\/api\/uploads\/([a-f0-9]+)\/chunks\/(\d+)$/);
+  if (uploadChunkMatch && method === 'POST') {
+    const buf = await readRawBody(req, CONFIG.limits.uploadChunkBytes);
+    try {
+      const out = await addUploadChunk(store, uploadChunkMatch[1], Number(uploadChunkMatch[2]), buf);
+      return sendJson(res, 200, { ok: true, ...out });
+    } catch (e) { return sendJson(res, e.status || 400, { error: e.message }); }
+  }
+  const uploadFinalizeMatch = route.match(/^\/api\/uploads\/([a-f0-9]+)\/finalize$/);
+  if (uploadFinalizeMatch && method === 'POST') {
+    await readBody(req).catch(() => ({}));
+    try {
+      const manifest = await finalizeUpload(store, uploadFinalizeMatch[1]);
+      await audit.log('user', 'upload_complete', manifest.name, 'ok', `id=${manifest.id} bytes=${manifest.size} sha256=${String(manifest.sha256).slice(0, 16)}`);
+      return sendJson(res, 201, { ok: true, upload: publicManifest(manifest) });
+    } catch (e) {
+      await audit.log('user', 'upload_complete', uploadFinalizeMatch[1], 'error', e.message);
+      return sendJson(res, e.status || 400, { error: e.message });
+    }
+  }
+  if (route === '/api/uploads' && method === 'GET') {
+    const uploads = await listUploads(store);
+    return sendJson(res, 200, { uploads, limits: { maxUploadBytes: CONFIG.limits.maxUploadBytes, uploadChunkBytes: CONFIG.limits.uploadChunkBytes } });
+  }
+  const uploadDownloadMatch = route.match(/^\/api\/uploads\/([a-f0-9]+)\/download$/);
+  if (uploadDownloadMatch && method === 'GET') {
+    const manifest = await getUploadManifest(store, uploadDownloadMatch[1]);
+    if (!manifest) return sendJson(res, 404, { error: 'Uploaded file not found.' });
+    await audit.log('user', 'upload_download', manifest.name, 'ok', `id=${manifest.id} bytes=${manifest.size}`);
+    const asciiName = String(manifest.name).replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_') || 'download';
+    res.writeHead(200, {
+      'Content-Type': 'application/octet-stream',
+      'Content-Length': manifest.size,
+      'Content-Disposition': `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(manifest.name)}`,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+    });
+    for (const chunk of manifest.chunks || []) {
+      const buf = await store.readUploadPart(manifest, chunk);
+      if (!buf) throw new Error(`Stored part ${chunk.index} of this upload is missing.`);
+      if (!res.write(buf)) await new Promise((resolve) => res.once('drain', resolve));
+    }
+    res.end();
+    return;
+  }
 
   if (route === '/api/files' && method === 'GET') {
     const stats = await listStats();
@@ -178,29 +250,34 @@ async function handleApi(req, res, url) {
     const body = await readBody(req);
     const message = String(body.message || '').trim();
     if (!message) return sendJson(res, 400, { error: 'Message is empty.' });
-    // Build context from workspace (truncated, secrets redacted)
+    const mode = body.mode === 'assistant' ? 'assistant' : 'chat';
+    const history = Array.isArray(body.history) ? body.history : [];
+    // Coding-assistant mode gets a truncated workspace copy (secrets redacted).
+    // Normal Gemini chat gets NO file context at all.
     let ctx = '';
-    try {
-      const stats = await listStats();
-      const parts = [];
-      for (const f of stats.files.slice(0, 12)) {
-        const one = await store.readFile(f.path);
-        if (one) parts.push(`--- ${f.path} ---\n${one.content.slice(0, 3000)}`);
-        if (parts.join('\n').length > CONFIG.limits.llmMaxChars) break;
-      }
-      ctx = parts.join('\n').slice(0, CONFIG.limits.llmMaxChars);
-    } catch {}
+    if (mode === 'assistant') {
+      try {
+        const stats = await listStats();
+        const parts = [];
+        for (const f of stats.files.slice(0, 12)) {
+          const one = await store.readFile(f.path);
+          if (one) parts.push(`--- ${f.path} ---\n${one.content.slice(0, 3000)}`);
+          if (parts.join('\n').length > CONFIG.limits.llmMaxChars) break;
+        }
+        ctx = parts.join('\n').slice(0, CONFIG.limits.llmMaxChars);
+      } catch {}
+    }
     let answer;
-    try { answer = await askAssistant({ message, filesContext: ctx }); }
-    catch (e) { await audit.log('user', 'chat', '(assistant)', 'error', e.message); return sendJson(res, 502, { error: `AI provider error: ${e.message}` }); }
+    try { answer = await askAssistant({ message, filesContext: ctx, mode, history }); }
+    catch (e) { await audit.log('user', 'chat', `(gemini-${mode})`, 'error', e.message); return sendJson(res, 502, { error: `AI provider error: ${e.message}` }); }
     const created = [];
     for (const a of answer.actions) {
       const out = await approvals.create({ kind: a.kind, path: a.path, content: a.content, reason: a.reason, actor: 'assistant' });
       if (out.proposal) created.push(out.proposal);
       else await audit.log('assistant', 'proposal_blocked', a.path, 'blocked', out.error || '');
     }
-    await audit.log('user', 'chat', '(assistant)', llmEnabled() ? 'ok' : 'no_ai', `proposals=${created.length}`);
-    return sendJson(res, 200, { reply: answer.reply, proposals: created, aiEnabled: answer.aiEnabled });
+    await audit.log('user', 'chat', `(gemini-${mode})`, llmEnabled() ? 'ok' : 'no_ai', `mode=${mode} proposals=${created.length}`);
+    return sendJson(res, 200, { reply: answer.reply, proposals: created, aiEnabled: answer.aiEnabled, mode });
   }
   if (route === '/api/audit' && method === 'GET') {
     const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || 100)));

@@ -1,0 +1,305 @@
+LUNAPLAY - COMPLETE IPHONE SETUP STEPS
+======================================
+No computer needed. Everything is free. Do the parts in order.
+Your app address: https://lunaplay.onrender.com
+
+
+WHERE YOU ARE RIGHT NOW (from your screenshots)
+----------------------------------------------
+[x] Code is in GitHub repo: Anonymous5674/Lunaplay
+[x] Render service "Lunaplay" created (Node, Free plan, Live)
+[x] These settings added in Render: APP_PASSCODE, STORE_MODE,
+    GITHUB_REPO, GITHUB_BRANCH
+[x] GitHub token created, copied to Notes, added as GITHUB_TOKEN
+[x] Auto-Deploy turned OFF in Render (redeploy loop stopped)
+[x] Site opened, logged in, file saved to GitHub, code ran OK
+[x] Add Lunaplay to your iPhone Home Screen (Part G)
+[ ] NEW: After the latest code update is deployed manually (Part H),
+    try uploads up to 500 MB and normal Gemini chat (Part I)
+[ ] OPTIONAL: Add LLM_API_KEY in Render to switch Gemini on (Part A/C)
+    Until then the app correctly says "AI: off" and still works fully
+
+
+WHAT THIS IS, IN PLAIN ENGLISH
+------------------------------
+Render = the free computer that runs the website (it sleeps when idle).
+GitHub = the filing cabinet where your files live forever.
+Lunaplay = the iPhone web app for reading/editing files and running
+JavaScript safely. The assistant can only SUGGEST changes. Deletes and
+assistant edits wait in the Approvals tab until you tap Approve.
+
+
+SAFETY RULES (READ FIRST)
+-------------------------
+1. Never paste passcodes, tokens, or API keys into chat or files.
+2. Never screenshot a screen where a token or passcode is visible.
+3. Keep tokens/passcodes only in your phone Notes and in Render
+   Environment settings.
+4. If a token ever leaks, delete it in GitHub Settings > Developer
+   settings > Fine-grained tokens and make a new one.
+5. Run-code sandbox has no internet and no file access. That is a
+   safety feature, not a bug.
+
+
+PART A - MAKE YOUR PASSCODE (AND OPTIONAL FREE AI KEY)
+------------------------------------------------------
+1. Invent a long passcode, e.g. river-blue-falcon-42-moon (no spaces).
+   Save it in iPhone Notes under a note called "Lunaplay keys".
+2. OPTIONAL free AI key (skip if you want - app works without it):
+   - Go to https://aistudio.google.com in Safari
+   - Sign in with Google
+   - Tap "Get API key" > "Create API key"
+   - Copy it into the same Notes note. Never paste it into chat.
+
+
+PART B - CREATE THE FREE SERVER ON RENDER
+-----------------------------------------
+1. Go to https://render.com in Safari.
+2. Sign up / sign in with GitHub.
+3. Tap "New +" > "Web Service".
+4. Choose repo: Anonymous5674/Lunaplay
+5. Branch: arena/eae658bd-lunaplay
+6. Name: Lunaplay
+7. Runtime: Node
+8. Build Command: npm install --omit=dev
+9. Start Command: npm start
+10. Plan: FREE (never tap Upgrade, never enter card details)
+11. Tap "Create Web Service" and wait for "Live" (2-5 minutes).
+    Render will show a URL like https://lunaplay.onrender.com
+
+IMPORTANT - do this right after creation (avoids a redeploy loop):
+12. Open your service > tap the hamburger menu (top-left) > Settings.
+13. Find "Auto-Deploy". Change it from "On Commit" to "Off"
+    (may be worded "Manual Only").
+14. Tap "Save Changes" if shown.
+Why: Lunaplay saves files/audit log to the same GitHub branch. With
+Auto-Deploy on, every save makes Render redeploy, forever. With it
+Off, updates are manual (Part H) and the loop cannot happen.
+
+
+PART C - ADD SETTINGS IN RENDER (ENVIRONMENT)
+---------------------------------------------
+1. Open your Lunaplay service > hamburger menu > Environment.
+2. Under "Environment Variables", tap "+ Add variable" for EACH row:
+   (ignore "Create environment group" and "Secret Files")
+
+   APP_PASSCODE   = your passcode from Part A
+   STORE_MODE     = github
+   GITHUB_REPO    = Anonymous5674/Lunaplay
+   GITHUB_BRANCH  = arena/eae658bd-lunaplay
+
+   Optional AI rows (only if you made a Google AI key):
+   LLM_API_KEY    = your Google AI Studio key
+   LLM_MODEL      = gemini-3.5-flash-lite
+   LLM_BASE_URL   = https://generativelanguage.googleapis.com/v1beta/openai/
+
+3. Do NOT add GITHUB_TOKEN yet - you create it in Part D.
+4. Tap "Save, rebuild, and deploy". Do NOT tap "Cancel".
+5. Wait for "Deploy succeeded | Live" (about 30-60 seconds).
+
+
+PART D - MAKE THE GITHUB TOKEN, THEN ADD IT TO RENDER
+-----------------------------------------------------
+This token lets Lunaplay save your files into your GitHub repo.
+
+1. In Safari open: https://github.com/settings/tokens?type=beta
+2. Tap "Generate new token".
+3. Token name: lunaplay-files
+4. Expiration: dropdown > 90 days.
+5. Repository access: choose "Only select repositories".
+   - Tap "Select repositories"
+   - Search: Lunaplay
+   - Tap: Anonymous5674/Lunaplay (so 1 repository is selected)
+6. Permissions > Repositories tab > tap the "+" button.
+7. Tap "Contents" > set it to "Read and write".
+   (Metadata: Required / Read-only appears automatically - normal.)
+   Leave Account permissions at 0. Leave everything else alone.
+8. Before generating: the screen should show Repositories = 2
+   (Contents + Metadata), Account = 0.
+9. Tap the green "Generate token" button.
+   If GitHub asks for your password, type it ONLY on the github.com
+   page itself.
+10. A long secret starting with github_pat_ appears ONCE only:
+    - Do NOT screenshot it. Do NOT paste it into chat.
+    - Tap its copy icon.
+    - Open Notes > "Lunaplay keys" note > paste it there.
+    - Confirm the paste worked in Notes before leaving the page.
+    GitHub will never show it again. If lost: delete that token in
+    GitHub token settings and make a new one.
+11. Go back to Render > your service > Environment.
+12. Tap "+ Add variable":
+    Key:   GITHUB_TOKEN
+    Value: press-and-hold the box > Paste (your github_pat_ token)
+    Do not tap the eye icon. Do not screenshot this list.
+13. Tap "Save, rebuild, and deploy". Wait for Live again.
+
+
+PART E - FIX THE REDEPLOY LOOP (IF YOU SEE IT)
+----------------------------------------------
+STOP AND DO THIS IF RENDER KEEPS SHOWING NEW DEPLOYS - this is the
+loop from your screenshot, caused by my earlier instructions.
+
+Signs of the loop:
+- A deploy says "In progress" again and again
+- New commit codes keep appearing, all titled "Lunaplay: audit log"
+- Each cycle takes about 25 seconds
+
+Fix:
+1. If a deploy shows "In progress", tap its red "Cancel".
+   (Your current Live version keeps running. Cancelling only stops
+   that one deploy.)
+2. Hamburger menu (top-left) > Settings.
+3. Find "Auto-Deploy" > change "On Commit" to "Off" / "Manual Only".
+4. Tap "Save Changes" if shown.
+5. Never tap "Upgrade your instance" or enter card details.
+6. Now wait 1 minute. Deploys should NOT restart by themselves.
+7. Your files still save to GitHub normally - Auto-Deploy Off only
+   stops Render from rebuilding the app on every file save.
+
+Note: those "audit log" commits prove your GITHUB_TOKEN works.
+The app was saving correctly - only the auto-redeploy was the problem.
+
+
+PART F - OPEN LUNAPLAY AND LOG IN
+---------------------------------
+1. Open: https://lunaplay.onrender.com
+   (or tap the link on your Render service page)
+2. First load may take up to a minute (free servers sleep after
+   ~15 min idle). Wait, then reload once if needed. Do not spam reload.
+3. Type your APP_PASSCODE (easiest: copy from Notes, press-and-hold
+   the box > Paste). Make sure you paste the PASSCODE line, not the
+   GitHub token.
+4. Tap "Unlock".
+5. Success looks like: Files tab, with top-right text:
+   "Files: saved in GitHub" and "AI: off" (or on, if you added a key).
+
+
+PART G - FIRST TESTS (DO IN THIS ORDER)
+---------------------------------------
+Test 1 - save a file:
+1. Files tab > type this name: notes/hello.js
+2. Tap "New / Open file".
+3. In the editor type exactly:
+   console.log("hello from my iPhone");
+4. Tap "Save". It should say "Saved".
+
+Test 2 - run it:
+5. Tap "Run this file".
+6. Output should show: hello from my iPhone
+
+Test 3 - prove the sandbox stops runaway code:
+7. Run tab > replace code with: while(true){}
+8. Tap "Run". After about 2 seconds it should stop itself with a
+   timeout message. That timeout = the safety box working.
+
+Test 4 - prove files survive:
+9. Reload the page. Log in if asked.
+10. Files tab > tap notes/hello.js. Your code should still be there.
+
+Test 5 - approvals and log:
+11. Files tab > "Ask to delete this file" > go to Approvals tab.
+    Tap "Deny". File must still exist.
+12. Activity tab: you should see your saves, runs, and the denied
+    proposal logged.
+13. (Optional) In Assistant tab, ask for a small file, then Approve
+    it in Approvals, then open the file in Files.
+
+Finish - put the app on your Home Screen:
+14. Safari Share button > "Add to Home Screen" > Add.
+
+
+PART H - EVERYDAY USE, LIMITS, AND UPDATES
+------------------------------------------
+- Sleeping is normal: first tap after a break waits ~50 seconds.
+- Editor text file limits: 64 KB per file, max 120 files / 1 MB total.
+  Uploads are separate: up to 500 MB per file, any type (see Part I).
+- Run: JavaScript only, 2 seconds max, no internet inside Run.
+- Never type passwords or API keys into files or chat.
+- The GitHub token expires (90 days). A few days before expiry:
+  repeat Part D steps 1-12 with a new token. You will know it has
+  expired if saves start failing with GitHub errors.
+- To update the app later:
+  1. New code goes onto the GitHub branch you built from.
+  2. Render > your service > "Manual Deploy" > "Deploy latest commit".
+  3. Wait for Live. Your workspace files and audit log are untouched.
+- Cost: Render Free + GitHub + Google AI Studio free = GBP 0.
+  If Render ever asks for a card mid-signup, STOP - a paid plan was
+  selected by mistake.
+
+
+PART I - UPLOADS UP TO 500 MB + NORMAL GEMINI CHAT
+---------------------------------------------------
+First: these features arrive with a code update. In Render tap
+"Manual Deploy" > "Deploy latest commit", then reopen the app
+(log in again if asked). Auto-Deploy stays OFF.
+
+Upload a file (ZIPs welcome):
+1. Files tab > "Upload files" card.
+2. Tap the file box and pick file(s) from your iPhone (Files, Photos,
+   Downloads...). Any type is allowed. Limit: 500 MB per file.
+3. Tap "Upload selected files".
+4. Keep this tab open and the phone awake while it uploads. The bar
+   shows MB sent and part numbers. Big files travel in 4 MB parts:
+   a 500 MB file is 125 parts and can take a while on mobile data.
+5. When it says Uploaded, your file also appears under
+   "Uploaded files" with a Download button. Tap Download to get the
+   exact file back onto your phone.
+How it is stored: GitHub repo folder "uploads" - a manifest.json
+(file name, size, checksums) plus part files. The server never opens,
+unzips, or runs uploads. Downloads always come back as downloads.
+Honest limits: one 500 MB upload + one download uses about 1 GB of
+the free 5 GB/month bandwidth. Go easy. If an upload dies part-way,
+just upload that file again (sessions expire after 24 hours).
+Do not upload private files if your GitHub repo is public - anyone
+who finds the repo can download them from GitHub.
+
+Normal chat with Gemini:
+1. You need the free key switched on first (Part A step 2, then
+   Part C optional rows): Render > Environment > add LLM_API_KEY =
+   your Google AI Studio key > Save, rebuild, and deploy.
+   Skip LLM_MODEL/LLM_BASE_URL unless told otherwise - defaults work.
+2. Open the app > 💬 tab. Leave the mode on "Normal chat".
+3. Just type and tap Send, like any chat app. Gemini remembers the
+   last few messages while this page stays open (Clear chat resets).
+   Normal chat cannot see or change your files - by design.
+4. Tap "Coding assistant" mode only when you want file suggestions.
+   Those still wait for your Approve tap in the Approvals tab.
+If the top of the app still says "AI: off", the key is missing in
+Render. If chat errors with 429, the free daily cap is hit - wait
+and retry later, or keep editing files manually meanwhile.
+
+
+TROUBLESHOOTING
+---------------
+Page spins forever:
+  Free server was asleep. Wait 60 seconds, reload once. Check Render
+  shows Live.
+"Wrong passcode":
+  Re-copy from Notes. Check Render APP_PASSCODE matches exactly.
+  After 6 wrong tries, wait 15 minutes (login rate limit).
+Files vanish after restart:
+  You are in local/demo mode. Check STORE_MODE=github and that
+  GITHUB_TOKEN, GITHUB_REPO, GITHUB_BRANCH are all set, then
+  "Save, rebuild, and deploy".
+Save fails / GitHub errors:
+  Token expired or wrong. Repeat Part D to make a fresh token.
+AI says "not switched on":
+  LLM_API_KEY missing or invalid in Render. App still works without AI.
+AI error 429:
+  Free daily AI cap hit. Wait (resets midnight Pacific) or edit files
+  manually meanwhile.
+Run always times out:
+  2-second limit. Shorten loops / split code into smaller steps.
+"Path not allowed" on save:
+  Use simple paths like notes/hello.js. No leading slash, no "..".
+  Only .js .json .md .txt .css .html .csv .yaml files allowed.
+Repeated "In progress" deploys:
+  Do Part E (Auto-Deploy Off).
+Upload dies part-way:
+  Keep the tab open and phone awake; upload that file again.
+  Over 500 MB: split/compress it first (limit is 524,288,000 bytes).
+Chat says AI off:
+  LLM_API_KEY missing in Render - see Part I, Normal chat steps.
+
+END OF STEPS - Lunaplay is yours. Break things safely in Run,
+approve things carefully in Approvals, and check Activity if unsure.
