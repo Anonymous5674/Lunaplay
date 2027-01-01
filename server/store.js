@@ -122,10 +122,14 @@ export class GithubStore {
     return res.status === 204 ? null : res.json();
   }
   _contentUrl(rel) { return `${this.api}/repos/${this.repo}/contents/${encodeURI(rel)}`; }
+  async _treeEntries() {
+    const tree = await this._fetch(`${this.api}/repos/${this.repo}/git/trees/${encodeURIComponent(this.branch)}?recursive=1`);
+    return (tree && tree.tree) || [];
+  }
   async listFiles(force = false) {
     if (!force && Date.now() - this._listCache.at < CONFIG.cacheTtlMs) return this._listCache.files;
-    const tree = await this._fetch(`${this.api}/repos/${this.repo}/git/trees/${encodeURIComponent(this.branch)}?recursive=1`);
-    const files = ((tree && tree.tree) || [])
+    const entries = await this._treeEntries();
+    const files = entries
       .filter((t) => t.type === 'blob' && t.path.startsWith(this.prefix + '/'))
       .map((t) => ({ path: t.path.slice(this.prefix.length + 1), size: t.size || 0, sha: t.sha }))
       .sort((a, b) => a.path.localeCompare(b.path));

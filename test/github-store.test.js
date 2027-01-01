@@ -66,3 +66,30 @@ test('GET 404 still means "absent" (readFile returns null)', async () => {
     assert.equal(await store.readFile('missing.txt'), null);
   } finally { stub.restore(); }
 });
+
+test('listUploadManifests uses _treeEntries and parses manifest blobs (regression: missing helper)', async () => {
+  const manifest = { id: 'abc123', name: 'x.zip', type: 'application/zip', size: 10, createdAt: '2026-01-01T00:00:00.000Z', chunks: [{ index: 0, ref: 'partblob', sha256: 'beef', size: 10 }] };
+  const stub = stubFetch((url, init) => {
+    const method = String(init.method || 'GET').toUpperCase();
+    if (method === 'GET' && url.includes('/git/trees/')) {
+      return jsonResponse(200, { tree: [
+        { path: 'workspace/hello.js', type: 'blob', sha: 'fileblob', size: 5 },
+        { path: 'uploads/abc123/manifest.json', type: 'blob', sha: 'manblob', size: 100 },
+        { path: 'uploads/abc123/part-000000', type: 'blob', sha: 'partblob', size: 10 },
+      ] });
+    }
+    if (method === 'GET' && url.includes('/git/blobs/manblob')) {
+      return jsonResponse(200, { encoding: 'base64', content: Buffer.from(JSON.stringify(manifest), 'utf8').toString('base64') });
+    }
+    return jsonResponse(404, { message: 'Not Found' });
+  });
+  try {
+    const store = new GithubStore({ token: 'test-token', repo: 'me/repo', branch: 'arena/test-branch' });
+    const manifests = await store.listUploadManifests();
+    assert.equal(manifests.length, 1);
+    assert.equal(manifests[0].name, 'x.zip');
+    assert.equal(manifests[0].chunks.length, 1);
+    const files = await store.listFiles(true);
+    assert.deepEqual(files.map((f) => f.path), ['hello.js']);
+  } finally { stub.restore(); }
+});
