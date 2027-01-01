@@ -266,13 +266,16 @@ Normal chat with Gemini:
    Those still wait for your Approve tap in the Approvals tab.
 Let the coding assistant read ONE text upload (optional):
 1. 💬 tab > tap "Coding assistant".
-2. Under "Uploaded text file to include", pick a text upload
-   (.txt/.md/.csv/.json/.js/.log etc). ZIPs and binary files are
-   never listed and can never be sent.
+2. Under "Uploaded file to include", pick a text upload
+   (.txt/.md/.csv/.json/.js/.log etc) OR a ZIP file. PDFs, photos,
+   videos and other binaries are never listed and can never be sent.
 3. "None" (the default) sends no upload at all.
 4. Ask e.g. "Fix the spelling and propose an edited copy".
    Gemini gets only a short excerpt (about 6,000 characters,
    secrets redacted) - for a huge text file that means its start.
+   For a ZIP it gets the entry listing plus excerpts of the text
+   files inside it (unzipped safely in memory, bounded sizes).
+   The raw ZIP bytes themselves are never sent to Google.
 5. Any edit comes back as a proposal for a NEW workspace file
    (e.g. notes/greeting.txt). Approve it in Approvals to keep it.
    The original upload is NEVER changed or overwritten.

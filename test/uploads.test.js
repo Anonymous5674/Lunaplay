@@ -4,8 +4,9 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { deflateRawSync } from 'node:zlib';
 import { LocalStore } from '../server/store.js';
-import { sanitizeUploadFilename, createUploadSession, addUploadChunk, finalizeUpload, listUploads, MAX_UPLOAD_BYTES, isTextLikeUpload, readUploadExcerpt } from '../server/uploads.js';
+import { sanitizeUploadFilename, createUploadSession, addUploadChunk, finalizeUpload, listUploads, MAX_UPLOAD_BYTES, isTextLikeUpload, isAssistantReadableUpload, readUploadExcerpt } from '../server/uploads.js';
 import { sanitizeHistory, askAssistant, llmEnabled } from '../server/llm.js';
 
 class FakeGithubStore {
@@ -128,14 +129,75 @@ test('coding-assistant excerpt: text upload returns redacted excerpt capped in l
   await fs.rm(base, { recursive: true, force: true });
 });
 
-test('coding-assistant excerpt: ZIP and binary-spoofed uploads are refused (415)', async () => {
+test('coding-assistant excerpt: corrupt ZIP, PDF and binary-spoofed uploads are refused (415)', async () => {
   const base = await tempBase();
   const store = new LocalStore({ base });
   const zip = await uploadBuffer(store, 'archive.zip', 'application/zip', Buffer.from('PK-fake-zip-bytes'));
-  await assert.rejects(readUploadExcerpt(store, zip.id), (e) => e.status === 415 && /stay private/.test(e.message));
+  await assert.rejects(readUploadExcerpt(store, zip.id), (e) => e.status === 415 && /couldn't be read as a ZIP/.test(e.message));
+  const pdf = await uploadBuffer(store, 'doc.pdf', 'application/pdf', Buffer.from('%PDF-fake-bytes'));
+  await assert.rejects(readUploadExcerpt(store, pdf.id), (e) => e.status === 415 && /Binary files stay private/.test(e.message));
   const spoof = await uploadBuffer(store, 'fake.txt', 'text/plain', Buffer.from([0, 1, 2, 0, 255, 254, 0, 9]));
   await assert.rejects(readUploadExcerpt(store, spoof.id), (e) => e.status === 415 && /binary/.test(e.message));
   await assert.rejects(readUploadExcerpt(store, '0'.repeat(32)), (e) => e.status === 404);
+  await fs.rm(base, { recursive: true, force: true });
+});
+
+function crc32(buf) {
+  if (!crc32.table) {
+    crc32.table = [];
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crc32.table[n] = c >>> 0; }
+  }
+  let crc = 0xffffffff;
+  for (const b of buf) crc = crc32.table[(crc ^ b) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function buildZip(entries) {
+  const locals = []; const centrals = []; let offset = 0;
+  for (const e of entries) {
+    const data = Buffer.from(e.data); const method = e.method || 0;
+    const comp = method === 8 ? deflateRawSync(data) : data;
+    const crc = crc32(data); const nameBuf = Buffer.from(e.name, 'utf8');
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(method, 8);
+    local.writeUInt32LE(crc, 14); local.writeUInt32LE(comp.length, 18); local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    locals.push(local, nameBuf, comp);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(method, 10); central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(comp.length, 20); central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28); central.writeUInt32LE(offset, 42);
+    centrals.push(central, nameBuf);
+    offset += local.length + nameBuf.length + comp.length;
+  }
+  const cdSize = centrals.reduce((s, b) => s + b.length, 0);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0); eocd.writeUInt16LE(entries.length, 8); eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cdSize, 12); eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, ...centrals, eocd]);
+}
+
+test('ZIP uploads: listing + text entries are excerpted for the assistant, binaries inside stay out', async () => {
+  const base = await tempBase();
+  const store = new LocalStore({ base });
+  const zipData = buildZip([
+    { name: 'readme.txt', data: 'hello from inside the zip\n' },
+    { name: 'src/app.js', data: "console.log('inside zip');\n", method: 8 },
+    { name: 'photo.jpg', data: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 1, 2, 3]) },
+  ]);
+  const manifest = await uploadBuffer(store, 'project.zip', 'application/zip', zipData);
+  assert.equal(isTextLikeUpload(manifest), false);
+  assert.equal(isAssistantReadableUpload(manifest), true);
+  const listed = await listUploads(store);
+  assert.equal(listed[0].assistantReadable, true);
+  assert.equal(listed[0].textLike, false);
+  const { excerpt } = await readUploadExcerpt(store, manifest.id, 6000);
+  assert.match(excerpt, /ZIP archive "project\.zip" \(3 entries/);
+  assert.match(excerpt, /hello from inside the zip/);
+  assert.match(excerpt, /TEXT FROM ZIP: src\/app\.js/);
+  assert.match(excerpt, /inside zip/);
+  assert.match(excerpt, /photo\.jpg \(8 bytes\)/);
+  assert.equal((excerpt.match(/TEXT FROM ZIP/g) || []).length, 2);
   await fs.rm(base, { recursive: true, force: true });
 });
 

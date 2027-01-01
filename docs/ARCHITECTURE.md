@@ -68,7 +68,9 @@ No credit card is needed for Render Free or Google AI Studio free tier.
      extracted or executed, and downloads are forced attachments (`application/octet-stream` +
      `nosniff`), so HTML/SVG/ZIP payloads cannot run in the app origin. The coding assistant may,
      only on explicit per-request selection, receive a ≤6,000-char redacted excerpt of a
-     text-looking upload (extension/MIME gate plus NUL/control/binary sniffing; 415 otherwise);
+     text-looking upload — or, for ZIPs, a bounded entry listing plus excerpts of their
+     text entries (central-directory parse, stored/deflate only, per-entry and total caps,
+     415 on corrupt/unsupported archives; raw archive bytes are never sent);
      proposed edits land as new workspace files via approvals, never as upload mutations. Normal
      chat ignores upload IDs entirely. Render must have
      **Auto-Deploy Off** when the data branch equals the deploy branch, or every audit/upload

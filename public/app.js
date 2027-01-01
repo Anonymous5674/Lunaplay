@@ -129,7 +129,7 @@ function setChatMode(mode) {
     ? 'AI is off right now. Add your free Gemini key as LLM_API_KEY in Render Environment (see LUNAPLAY-IPHONE-STEPS.txt), then come back. Files, uploads and Run still work.'
     : chatMode === 'chat'
       ? 'Normal conversation with Gemini. This chat cannot see or change your files.'
-      : 'Coding assistant: it can suggest file changes, but they only become proposals — you approve them in the Approvals tab first. Optionally pick one text upload above and Gemini will receive a short excerpt of it.';
+      : 'Coding assistant: it can suggest file changes, but they only become proposals — you approve them in the Approvals tab first. Optionally pick one upload above (text file or ZIP) and Gemini will receive a short excerpt of its text content.';
 }
 $('#chatModeBtn').onclick = () => setChatMode('chat');
 $('#assistantModeBtn').onclick = () => setChatMode('assistant');
@@ -170,7 +170,7 @@ async function loadUploads() {
     const sel = $('#uploadContextSelect');
     if (sel) {
       const prev = sel.value;
-      const textUploads = uploads.filter((u) => u.textLike);
+      const textUploads = uploads.filter((u) => u.assistantReadable ?? u.textLike);
       sel.innerHTML = '<option value="">None — don\'t send any upload to Gemini</option>' + textUploads.map((u) => `<option value="${u.id}">${esc(u.name)} (${formatBytes(u.size)})</option>`).join('');
       if (textUploads.some((u) => u.id === prev)) sel.value = prev;
     }

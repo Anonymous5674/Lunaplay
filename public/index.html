@@ -81,11 +81,11 @@
         <button id="assistantModeBtn">🛠 Coding assistant</button>
       </div>
       <div id="uploadContextWrap" class="hidden">
-        <label for="uploadContextSelect"><b>Uploaded text file to include (optional, coding assistant only)</b></label>
+        <label for="uploadContextSelect"><b>Uploaded file to include (optional, coding assistant only)</b></label>
         <select id="uploadContextSelect">
           <option value="">None — don't send any upload to Gemini</option>
         </select>
-        <p class="hint">Only text-type uploads are listed. If picked, Gemini receives a short excerpt (never ZIPs/binaries), and any edits come back as a proposed new workspace file for your approval — the upload itself is never changed.</p>
+        <p class="hint">Text uploads send a short excerpt. ZIPs send a listing plus excerpts of the text files inside them — raw ZIP/binary/photo/PDF bytes are never sent. Any edits come back as a proposed new workspace file for your approval; the upload itself is never changed.</p>
       </div>
       <p class="hint" id="aiHint">Normal conversation with Gemini. This chat cannot see or change your files.</p>
       <div id="chatLog" class="chatlog"></div>
