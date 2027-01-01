@@ -105,3 +105,4 @@
 {"ts":"2027-01-01T16:02:34.568Z","actor":"system","action":"server_start","target":"/","outcome":"ok","detail":"store=github ai=on"}
 {"ts":"2027-01-01T16:03:07.280Z","actor":"anonymous","action":"auth_login","target":"90.213.102.69","outcome":"ok","detail":""}
 {"ts":"2027-01-01T16:03:09.221Z","actor":"user","action":"file_list","target":"/","outcome":"ok","detail":"3 files"}
+{"ts":"2027-01-01T16:03:24.261Z","actor":"user","action":"upload_start","target":"Nova-1.4.4-Desktop-Full.zip","outcome":"ok","detail":"id=9f3aedc750dd4ab16740e7aea8bd3450 bytes=42352480"}
