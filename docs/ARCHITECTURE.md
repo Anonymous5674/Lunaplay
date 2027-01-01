@@ -66,7 +66,11 @@ No credit card is needed for Render Free or Google AI Studio free tier.
      chunks, each chunk a Git blob; finalize creates one tree+commit with a manifest (filename,
      size, per-chunk + whole-file SHA-256). Any extension/MIME is accepted, but content is never
      extracted or executed, and downloads are forced attachments (`application/octet-stream` +
-     `nosniff`), so HTML/SVG/ZIP payloads cannot run in the app origin. Render must have
+     `nosniff`), so HTML/SVG/ZIP payloads cannot run in the app origin. The coding assistant may,
+     only on explicit per-request selection, receive a ≤6,000-char redacted excerpt of a
+     text-looking upload (extension/MIME gate plus NUL/control/binary sniffing; 415 otherwise);
+     proposed edits land as new workspace files via approvals, never as upload mutations. Normal
+     chat ignores upload IDs entirely. Render must have
      **Auto-Deploy Off** when the data branch equals the deploy branch, or every audit/upload
      commit triggers a redeploy loop (Blueprints set `autoDeployTrigger: off`).
 3. **Approval gates.** Direct edits *you* type and tap Save are applied (and logged).

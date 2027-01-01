@@ -7,7 +7,7 @@ header{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;
 .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;margin:12px 0}
 h2{margin:2px 0 8px;font-size:19px} h3{margin:14px 0 6px}
 .hint{color:var(--muted);font-size:14px;line-height:1.45}
-input,textarea{width:100%;background:#0e1728;color:var(--ink);border:1px solid var(--border);border-radius:12px;padding:13px;font-size:16px;margin:8px 0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+input,textarea,select{width:100%;background:#0e1728;color:var(--ink);border:1px solid var(--border);border-radius:12px;padding:13px;font-size:16px;margin:8px 0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 textarea{line-height:1.45}
 button{background:#233452;color:var(--ink);border:1px solid var(--border);border-radius:12px;padding:12px 14px;font-size:16px;font-weight:600;cursor:pointer;width:100%;margin:6px 0}
 button:active{opacity:.75}

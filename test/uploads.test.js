@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { LocalStore } from '../server/store.js';
-import { sanitizeUploadFilename, createUploadSession, addUploadChunk, finalizeUpload, listUploads, MAX_UPLOAD_BYTES } from '../server/uploads.js';
+import { sanitizeUploadFilename, createUploadSession, addUploadChunk, finalizeUpload, listUploads, MAX_UPLOAD_BYTES, isTextLikeUpload, readUploadExcerpt } from '../server/uploads.js';
 import { sanitizeHistory, askAssistant, llmEnabled } from '../server/llm.js';
 
 class FakeGithubStore {
@@ -97,6 +97,45 @@ test('github-mode finalize builds one tree commit with part + manifest entries',
   const parts = [];
   for (const c of manifest.chunks) parts.push(await store.readUploadPart(manifest, c));
   assert.equal(Buffer.concat(parts).toString(), 'hello-zip!');
+  await fs.rm(base, { recursive: true, force: true });
+});
+
+async function uploadBuffer(store, name, type, buffer) {
+  const s = await createUploadSession(store, { name, size: buffer.length, type }, { chunkSize: 4 });
+  for (let off = 0, i = 0; off < buffer.length; off += 4, i++) await addUploadChunk(store, s.id, i, buffer.subarray(off, off + 4));
+  return finalizeUpload(store, s.id);
+}
+
+test('text-like detection: text uploads eligible, ZIP/binary types never eligible', () => {
+  assert.equal(isTextLikeUpload({ name: 'notes.txt', type: 'text/plain' }), true);
+  assert.equal(isTextLikeUpload({ name: 'data.csv', type: 'application/octet-stream' }), true);
+  assert.equal(isTextLikeUpload({ name: 'archive.zip', type: 'application/zip' }), false);
+  assert.equal(isTextLikeUpload({ name: 'photo.png', type: 'image/png' }), false);
+  assert.equal(isTextLikeUpload({ name: 'mystery', type: 'text/plain' }), true);
+});
+
+test('coding-assistant excerpt: text upload returns redacted excerpt capped in length', async () => {
+  const base = await tempBase();
+  const store = new LocalStore({ base });
+  const content = Buffer.from('hello uploaded world\nsecond line sk-abcdefghijklmnop123456 end', 'utf8');
+  const manifest = await uploadBuffer(store, 'greeting.txt', 'text/plain', content);
+  const { excerpt } = await readUploadExcerpt(store, manifest.id, 24);
+  assert.equal(Array.from(excerpt).length <= 24, true);
+  assert.match(excerpt, /hello uploaded world/);
+  const full = await readUploadExcerpt(store, manifest.id, 6000);
+  assert.doesNotMatch(full.excerpt, /sk-abcdefghijklmnop/);
+  assert.match(full.excerpt, /REDACTED_SECRET/);
+  await fs.rm(base, { recursive: true, force: true });
+});
+
+test('coding-assistant excerpt: ZIP and binary-spoofed uploads are refused (415)', async () => {
+  const base = await tempBase();
+  const store = new LocalStore({ base });
+  const zip = await uploadBuffer(store, 'archive.zip', 'application/zip', Buffer.from('PK-fake-zip-bytes'));
+  await assert.rejects(readUploadExcerpt(store, zip.id), (e) => e.status === 415 && /stay private/.test(e.message));
+  const spoof = await uploadBuffer(store, 'fake.txt', 'text/plain', Buffer.from([0, 1, 2, 0, 255, 254, 0, 9]));
+  await assert.rejects(readUploadExcerpt(store, spoof.id), (e) => e.status === 415 && /binary/.test(e.message));
+  await assert.rejects(readUploadExcerpt(store, '0'.repeat(32)), (e) => e.status === 404);
   await fs.rm(base, { recursive: true, force: true });
 });
 

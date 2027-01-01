@@ -124,11 +124,12 @@ function setChatMode(mode) {
   $('#assistantModeBtn').classList.toggle('primary', chatMode === 'assistant');
   $('#chatTitle').textContent = chatMode === 'chat' ? '💬 Gemini chat' : '🛠 Coding assistant';
   $('#chatInput').placeholder = chatMode === 'chat' ? 'Chat with Gemini… ask anything' : 'e.g. Make a file notes/hello.js that prints hello, then test it';
+  $('#uploadContextWrap').classList.toggle('hidden', chatMode !== 'assistant');
   $('#aiHint').textContent = (statusCfg && !statusCfg.aiEnabled)
     ? 'AI is off right now. Add your free Gemini key as LLM_API_KEY in Render Environment (see LUNAPLAY-IPHONE-STEPS.txt), then come back. Files, uploads and Run still work.'
     : chatMode === 'chat'
       ? 'Normal conversation with Gemini. This chat cannot see or change your files.'
-      : 'Coding assistant: it can suggest file changes, but they only become proposals — you approve them in the Approvals tab first.';
+      : 'Coding assistant: it can suggest file changes, but they only become proposals — you approve them in the Approvals tab first. Optionally pick one text upload above and Gemini will receive a short excerpt of it.';
 }
 $('#chatModeBtn').onclick = () => setChatMode('chat');
 $('#assistantModeBtn').onclick = () => setChatMode('assistant');
@@ -138,7 +139,7 @@ $('#chatSend').onclick = async () => {
   const mode = chatMode;
   addChat('user', msg); $('#chatInput').value = ''; $('#chatMsg').textContent = 'Thinking…'; $('#chatSend').disabled = true;
   try {
-    const r = await api('/api/chat', { method: 'POST', body: JSON.stringify({ message: msg, mode, history: mode === 'chat' ? chatHistory.slice(-12) : [] }) });
+    const r = await api('/api/chat', { method: 'POST', body: JSON.stringify({ message: msg, mode, history: mode === 'chat' ? chatHistory.slice(-12) : [], uploadId: mode === 'assistant' ? ($('#uploadContextSelect')?.value || '') : '' }) });
     addChat('ai', r.reply);
     if (mode === 'chat' && r.aiEnabled) { chatHistory.push({ role: 'user', content: msg }, { role: 'assistant', content: r.reply }); chatHistory = chatHistory.slice(-12); }
     $('#chatMsg').textContent = r.proposals && r.proposals.length ? `Created ${r.proposals.length} proposal(s) — review them in Approvals.` : '';
@@ -166,6 +167,13 @@ async function loadUploads() {
     $('#uploadList').innerHTML = uploads.length
       ? uploads.map((u) => `<div class="uploaditem"><b>${esc(u.name)}</b><div class="hint">${formatBytes(u.size)} • ${esc(u.type || 'file')} • ${esc(new Date(u.createdAt).toLocaleString())}</div><button data-download="${u.id}">⬇ Download</button></div>`).join('')
       : '<p class="hint">No uploads yet. Pick a file above (ZIPs welcome) and tap Upload.</p>';
+    const sel = $('#uploadContextSelect');
+    if (sel) {
+      const prev = sel.value;
+      const textUploads = uploads.filter((u) => u.textLike);
+      sel.innerHTML = '<option value="">None — don\'t send any upload to Gemini</option>' + textUploads.map((u) => `<option value="${u.id}">${esc(u.name)} (${formatBytes(u.size)})</option>`).join('');
+      if (textUploads.some((u) => u.id === prev)) sel.value = prev;
+    }
     document.querySelectorAll('[data-download]').forEach((b) => b.onclick = () => { location.href = `/api/uploads/${b.dataset.download}/download`; });
   } catch (e) { const el = $('#uploadList'); if (el) el.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }

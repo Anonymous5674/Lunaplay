@@ -13,7 +13,7 @@ import { makeAudit } from './audit.js';
 import { Approvals } from './approvals.js';
 import { runCode } from './sandbox.js';
 import { askAssistant, llmEnabled } from './llm.js';
-import { createUploadSession, addUploadChunk, finalizeUpload, listUploads, getUploadManifest, publicManifest } from './uploads.js';
+import { createUploadSession, addUploadChunk, finalizeUpload, listUploads, getUploadManifest, publicManifest, readUploadExcerpt } from './uploads.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -252,20 +252,37 @@ async function handleApi(req, res, url) {
     if (!message) return sendJson(res, 400, { error: 'Message is empty.' });
     const mode = body.mode === 'assistant' ? 'assistant' : 'chat';
     const history = Array.isArray(body.history) ? body.history : [];
-    // Coding-assistant mode gets a truncated workspace copy (secrets redacted).
-    // Normal Gemini chat gets NO file context at all.
+    // Coding-assistant mode gets a truncated workspace copy (secrets redacted),
+    // plus — only if the user explicitly selected one — a bounded excerpt of a
+    // text-type upload. Uploads are read-only source material here: any edits
+    // must come back as a proposed NEW workspace file for approval.
+    // Normal Gemini chat gets NO file context at all (uploadId ignored).
+    let uploadSection = '';
+    let selectedUpload = null;
+    if (mode === 'assistant' && body.uploadId) {
+      try {
+        const up = await readUploadExcerpt(store, String(body.uploadId), 6000);
+        selectedUpload = up.manifest;
+        uploadSection = `--- UPLOAD (read-only excerpt, selected by user): ${up.manifest.name} ---\nTreat this as source material only. If the user wants edits, propose a NEW workspace text file under notes/ containing the edited version (supported extension .js/.json/.md/.txt/.css/.html/.csv/.yaml — use .txt if the original extension is not supported) for approval. Never claim the upload itself was changed.\n${up.excerpt || '(empty file)'}`;
+      } catch (e) {
+        await audit.log('user', 'chat', '(gemini-assistant)', 'blocked', `upload excerpt rejected: ${e.message}`);
+        return sendJson(res, e.status || 400, { error: e.message });
+      }
+    }
     let ctx = '';
     if (mode === 'assistant') {
+      const workspaceLimit = uploadSection ? 6000 : CONFIG.limits.llmMaxChars;
       try {
         const stats = await listStats();
         const parts = [];
         for (const f of stats.files.slice(0, 12)) {
           const one = await store.readFile(f.path);
           if (one) parts.push(`--- ${f.path} ---\n${one.content.slice(0, 3000)}`);
-          if (parts.join('\n').length > CONFIG.limits.llmMaxChars) break;
+          if (parts.join('\n').length > workspaceLimit) break;
         }
-        ctx = parts.join('\n').slice(0, CONFIG.limits.llmMaxChars);
+        ctx = parts.join('\n').slice(0, workspaceLimit);
       } catch {}
+      if (uploadSection) ctx = ctx ? `${uploadSection}\n\n--- WORKSPACE TEXT FILES ---\n${ctx}` : uploadSection;
     }
     let answer;
     try { answer = await askAssistant({ message, filesContext: ctx, mode, history }); }
@@ -276,7 +293,7 @@ async function handleApi(req, res, url) {
       if (out.proposal) created.push(out.proposal);
       else await audit.log('assistant', 'proposal_blocked', a.path, 'blocked', out.error || '');
     }
-    await audit.log('user', 'chat', `(gemini-${mode})`, llmEnabled() ? 'ok' : 'no_ai', `mode=${mode} proposals=${created.length}`);
+    await audit.log('user', 'chat', `(gemini-${mode})`, llmEnabled() ? 'ok' : 'no_ai', `mode=${mode}${selectedUpload ? ` upload=${selectedUpload.name}` : ''} proposals=${created.length}`);
     return sendJson(res, 200, { reply: answer.reply, proposals: created, aiEnabled: answer.aiEnabled, mode });
   }
   if (route === '/api/audit' && method === 'GET') {

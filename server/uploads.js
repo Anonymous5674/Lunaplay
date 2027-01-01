@@ -7,7 +7,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { StringDecoder } from 'node:string_decoder';
 import { CONFIG } from './config.js';
+import { redactSecrets } from './policy.js';
 
 export const MAX_UPLOAD_BYTES = CONFIG.limits.maxUploadBytes;
 export const DEFAULT_CHUNK_BYTES = CONFIG.limits.uploadChunkBytes;
@@ -46,6 +48,51 @@ export function validateUploadStart(meta = {}, chunkSize = DEFAULT_CHUNK_BYTES) 
 
 export const partName = (index) => `part-${String(index).padStart(6, '0')}`;
 export function chunkCountFor(size, chunkSize) { return size === 0 ? 0 : Math.ceil(size / chunkSize); }
+
+// Which uploads may be excerpted to the coding assistant (on explicit user
+// selection only). ZIPs and other binaries are never eligible.
+export const TEXT_UPLOAD_EXTENSIONS = new Set([
+  '.txt', '.md', '.csv', '.json', '.log', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx',
+  '.html', '.css', '.yaml', '.yml', '.xml', '.py', '.java', '.sql', '.toml', '.ini',
+]);
+const TEXT_MIME_TYPES = new Set([
+  'application/json', 'application/xml', 'application/javascript', 'application/x-javascript',
+  'application/yaml', 'application/x-yaml', 'application/toml', 'application/sql',
+]);
+export function isTextLikeUpload(manifest = {}) {
+  const ext = path.extname(String(manifest.name || '')).toLowerCase();
+  if (TEXT_UPLOAD_EXTENSIONS.has(ext)) return true;
+  const mime = String(manifest.type || '').split(';')[0].trim().toLowerCase();
+  return mime.startsWith('text/') || TEXT_MIME_TYPES.has(mime);
+}
+
+// Read a bounded, secret-redacted text excerpt of an uploaded file for the
+// coding assistant. Throws 404 (unknown) or 415 (binary / non-text type).
+export async function readUploadExcerpt(store, id, maxChars = 6000) {
+  const manifest = await getUploadManifest(store, id);
+  if (!manifest) throw fail(404, 'That uploaded file was not found.');
+  if (!isTextLikeUpload(manifest)) {
+    throw fail(415, `"${manifest.name}" is not a text-type upload, so it cannot be sent to Gemini. ZIPs and binary files stay private.`);
+  }
+  const sampleParts = []; let bytes = 0; const limitBytes = 65536;
+  for (const chunk of manifest.chunks || []) {
+    const buf = await store.readUploadPart(manifest, chunk);
+    if (!buf) throw fail(404, `Stored part ${chunk.index} of that upload is missing.`);
+    const take = buf.subarray(0, limitBytes - bytes);
+    sampleParts.push(take); bytes += take.length;
+    if (bytes >= limitBytes) break;
+  }
+  const sample = Buffer.concat(sampleParts);
+  if (sample.includes(0)) throw fail(415, `"${manifest.name}" looks binary, so it cannot be sent to Gemini.`);
+  let controls = 0;
+  for (const b of sample) if ((b < 32 && b !== 9 && b !== 10 && b !== 13) || b === 127) controls++;
+  if (sample.length && controls / sample.length > 0.02) throw fail(415, `"${manifest.name}" looks binary, so it cannot be sent to Gemini.`);
+  const text = new StringDecoder('utf8').write(sample);
+  const replacements = (text.match(/\uFFFD/g) || []).length;
+  if (replacements > Math.max(10, text.length * 0.01)) throw fail(415, `"${manifest.name}" looks binary, so it cannot be sent to Gemini.`);
+  const excerpt = Array.from(text).slice(0, Math.max(0, maxChars)).join('');
+  return { manifest, excerpt: redactSecrets(excerpt) };
+}
 
 // ---- sessions (metadata persisted as small JSON next to the store base) ----
 const sessions = new Map();       // id -> session object
@@ -183,7 +230,7 @@ export async function listUploads(store) {
   const manifests = await store.listUploadManifests();
   return manifests.map((m) => {
     const { chunks, ...rest } = m;
-    return { ...rest, chunkCount: Array.isArray(chunks) ? chunks.length : 0 };
+    return { ...rest, chunkCount: Array.isArray(chunks) ? chunks.length : 0, textLike: isTextLikeUpload(m) };
   });
 }
 
@@ -195,5 +242,5 @@ export async function getUploadManifest(store, id) {
 
 export function publicManifest(manifest) {
   const { chunks, ...rest } = manifest;
-  return { ...rest, chunkCount: Array.isArray(chunks) ? chunks.length : 0 };
+  return { ...rest, chunkCount: Array.isArray(chunks) ? chunks.length : 0, textLike: isTextLikeUpload(manifest) };
 }

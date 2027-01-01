@@ -264,6 +264,20 @@ Normal chat with Gemini:
    Normal chat cannot see or change your files - by design.
 4. Tap "Coding assistant" mode only when you want file suggestions.
    Those still wait for your Approve tap in the Approvals tab.
+Let the coding assistant read ONE text upload (optional):
+1. 💬 tab > tap "Coding assistant".
+2. Under "Uploaded text file to include", pick a text upload
+   (.txt/.md/.csv/.json/.js/.log etc). ZIPs and binary files are
+   never listed and can never be sent.
+3. "None" (the default) sends no upload at all.
+4. Ask e.g. "Fix the spelling and propose an edited copy".
+   Gemini gets only a short excerpt (about 6,000 characters,
+   secrets redacted) - for a huge text file that means its start.
+5. Any edit comes back as a proposal for a NEW workspace file
+   (e.g. notes/greeting.txt). Approve it in Approvals to keep it.
+   The original upload is NEVER changed or overwritten.
+Normal chat ignores uploads completely, even if one was picked.
+
 If the top of the app still says "AI: off", the key is missing in
 Render. If chat errors with 429, the free daily cap is hit - wait
 and retry later, or keep editing files manually meanwhile.

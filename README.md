@@ -23,7 +23,10 @@ Background: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Code runs in QuickJS-WASM in a fresh worker per run: no internet/files/secrets, killed at 2 s.
 - Workspace writes are deny-by-default (allow-listed paths/types, size caps, secret scanning).
 - Uploads (any type, ≤500 MB) are chunked into 4 MB GitHub blobs plus a manifest — stored and
-  downloaded as attachments only, never executed, extracted, or served inline.
+  downloaded as attachments only, never executed, extracted, or served inline. In **Coding
+  assistant** mode you may explicitly select one *text-type* upload; Gemini then receives only a
+  short redacted excerpt and any edits return as a proposed new workspace copy for approval.
+  Normal chat never receives uploads, and ZIPs/binaries can never be selected.
 - Deletes, assistant edits and self-improvements need your explicit approval (30-min expiry).
 - Self-improvements land as reviewed notes in `workspace/assistant/` — never overwrite the live app.
 - All actions are appended to `.lunaplay/audit.jsonl`; tokens live only in Render env vars.
