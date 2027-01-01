@@ -116,3 +116,4 @@
 {"ts":"2027-01-01T16:26:10.567Z","actor":"user","action":"file_list","target":"/","outcome":"ok","detail":"3 files"}
 {"ts":"2027-01-01T16:28:18.547Z","actor":"assistant","action":"proposal_create","target":"notes/nova-upgrade-plan.md","outcome":"pending","detail":"file_write risk=medium Outlines an upgrade plan for the user's NovaOS project."}
 {"ts":"2027-01-01T16:28:19.859Z","actor":"user","action":"chat","target":"(gemini-assistant)","outcome":"ok","detail":"mode=assistant upload=Nova-1.4.4-Desktop-Full.zip proposals=1"}
+{"ts":"2027-01-01T16:28:46.286Z","actor":"user","action":"proposal_approve","target":"notes/nova-upgrade-plan.md","outcome":"applied","detail":"{\"written\":\"notes/nova-upgrade-plan.md\"}"}
