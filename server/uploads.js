@@ -376,7 +376,7 @@ export async function finalizeUpload(store, id) {
       mode: '100644', type: 'blob', sha: c.ref,
     }));
     entries.push({ path: `${CONFIG.uploadsPrefix}/${session.id}/manifest.json`, mode: '100644', type: 'blob', sha: manifestRef });
-    await store.commitUploadEntries(entries, `Lunaplay: upload ${session.name}`);
+    manifest.commitSha = await store.commitUploadEntries(entries, `Lunaplay: upload ${session.name}`);
   } else {
     await store.writeUploadManifest(session.id, manifest);
   }

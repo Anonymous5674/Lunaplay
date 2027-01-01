@@ -115,7 +115,9 @@ export class GithubStore {
   }
   async _fetch(url, init = {}) {
     const res = await fetch(url, { ...init, headers: { ...this._headers(), ...(init.headers || {}) } });
-    if (res.status === 404) return null;
+    // 404 means "absent" only for GETs. For writes it is a real failure and
+    // must throw — treating it as success once silently lost an upload.
+    if (res.status === 404 && (!init.method || String(init.method).toUpperCase() === 'GET')) return null;
     if (!res.ok) throw new Error(`GitHub API ${res.status}: ${(await res.text()).slice(0, 300)}`);
     return res.status === 204 ? null : res.json();
   }
@@ -200,7 +202,9 @@ export class GithubStore {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ message, tree: newTree.sha, parents: [headSha] }),
         });
-        await this._fetch(`${this.api}/repos/${this.repo}/git/ref/heads/${this._branchRefPath()}`, {
+        // NB: update-ref is PATCH /git/refs/... (plural). The singular form
+        // used for GETs returns 404 here.
+        await this._fetch(`${this.api}/repos/${this.repo}/git/refs/heads/${this._branchRefPath()}`, {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ sha: newCommit.sha, force: false }),
         });

@@ -158,7 +158,7 @@ async function handleApi(req, res, url) {
     await readBody(req).catch(() => ({}));
     try {
       const manifest = await finalizeUpload(store, uploadFinalizeMatch[1]);
-      await audit.log('user', 'upload_complete', manifest.name, 'ok', `id=${manifest.id} bytes=${manifest.size} sha256=${String(manifest.sha256).slice(0, 16)}`);
+      await audit.log('user', 'upload_complete', manifest.name, 'ok', `id=${manifest.id} bytes=${manifest.size} sha256=${String(manifest.sha256).slice(0, 16)}${manifest.commitSha ? ` commit=${manifest.commitSha.slice(0, 7)}` : ''}`);
       return sendJson(res, 201, { ok: true, upload: publicManifest(manifest) });
     } catch (e) {
       await audit.log('user', 'upload_complete', uploadFinalizeMatch[1], 'error', e.message);
